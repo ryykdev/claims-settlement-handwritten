@@ -227,4 +227,224 @@ class DecisionTest {
 
         assertEquals(should, result)
     }
+
+    @Test
+    fun `REJECT if contract duration and term is not fully contained months`() {
+        val updated = LocalDateTime.now()
+        val claim = ClaimEntity(
+            updated = updated,
+            externalId = 785210,
+            claimType = ClaimType.PARTIAL_DAMAGE,
+            claimState = ClaimState.AWAITING_DOCUMENTS,
+            saleOrderNumber = "KAU-003945",
+            incidentDate = LocalDate.of(2024, 11, 8),
+            reportedDate = LocalDate.of(2024,11,8),
+            policeReportNumber = "",
+            repairCost = BigDecimal("89.90"),
+            description = "Sturz auf Radweg, Schaltwerk und Laufrad beschädigt"
+        )
+        val contract = ContractEntity(
+            updated = updated,
+            name = "ELV-100377",
+            saleOrderNumber = "KAU-004311",
+            partnerId = 3001,
+            partnerName = "René Böhm",
+            customerCompanyId = 214,
+            customerCompanyName = "Kanzlei Böttcher & Partner",
+            frameNumber = "SPZ4412",
+            brand = "Specialized",
+            model = "Turbo Vado 4.0",
+            netValue = BigDecimal("4650.00"),
+            startLeasing = LocalDate.of(2024,5,15),
+            endLeasing = LocalDate.of(2027,4,30),
+            term = 36,
+            insuranceRate = BigDecimal("5.80"),
+            status = ContractStatus.ACTIVE,
+        )
+
+        val should = DecisionEntity(
+            id = 780110,
+            datetime = updated,
+            status = DecisionStatus.MANUAL_REVIEW,
+            payout = BigDecimal.ZERO,
+            reason = DecisionReason.NOT_FULLY_CONTAINED_MONTHS)
+
+        val result = rules.processClaim(claim, contract, emptyList())
+
+        assertEquals(should, result)
+    }
+
+    @Test
+    fun `APPROVE if contract duration and term is not fully contained months`() {
+        val updated = LocalDateTime.now()
+        val claim = ClaimEntity(
+            updated = updated,
+            externalId = 785210,
+            claimType = ClaimType.PARTIAL_DAMAGE,
+            claimState = ClaimState.AWAITING_DOCUMENTS,
+            saleOrderNumber = "KAU-003945",
+            incidentDate = LocalDate.of(2024, 11, 8),
+            reportedDate = LocalDate.of(2024,11,8),
+            policeReportNumber = "",
+            repairCost = BigDecimal("89.90"),
+            description = "Sturz auf Radweg, Schaltwerk und Laufrad beschädigt"
+        )
+        val contract = ContractEntity(
+            updated = updated,
+            name = "ELV-100377",
+            saleOrderNumber = "KAU-004311",
+            partnerId = 3001,
+            partnerName = "René Böhm",
+            customerCompanyId = 214,
+            customerCompanyName = "Kanzlei Böttcher & Partner",
+            frameNumber = "SPZ4412",
+            brand = "Specialized",
+            model = "Turbo Vado 4.0",
+            netValue = BigDecimal("4650.00"),
+            startLeasing = LocalDate.of(2024,2,1),
+            endLeasing = LocalDate.of(2027,1,31),
+            term = 36,
+            insuranceRate = BigDecimal("5.80"),
+            status = ContractStatus.ACTIVE,
+        )
+
+        val should = DecisionEntity(
+            id = 780110,
+            datetime = updated,
+            status = DecisionStatus.APPROVED,
+            payout = BigDecimal.ZERO,
+            reason = DecisionReason.NONE)
+
+        val result = rules.processClaim(claim, contract, emptyList())
+
+        assertEquals(should, result)
+    }
+
+    @Test
+    fun `TOTAL DAMAGE RESIDUAL VALUE calculate NOTES example`() {
+        val updated = LocalDateTime.now()
+        val claim = ClaimEntity(
+            updated = updated,
+            externalId = 778120,
+            claimType = ClaimType.THEFT,
+            claimState = ClaimState.AWAITING_DOCUMENTS,
+            saleOrderNumber = "KAU-003945",
+            incidentDate = LocalDate.of(2026,3,23),
+            reportedDate = LocalDate.of(2026,3,27),
+            policeReportNumber = "BE-2026-193482",
+            repairCost = BigDecimal("89.90"),
+            description = "Fahrrad aus Tiefgarage entwendet, Schloss aufgebrochen"
+        )
+        val contract = ContractEntity(
+            updated = updated,
+            name = "ELV-100234",
+            saleOrderNumber = "KAU-003945",
+            partnerId = 3001,
+            partnerName = "René Böhm",
+            customerCompanyId = 214,
+            customerCompanyName = "Kanzlei Böttcher & Partner",
+            frameNumber = "SPZ4412",
+            brand = "Specialized",
+            model = "Turbo Vado 4.0",
+            netValue = BigDecimal("3499.00"),
+            startLeasing = LocalDate.of(2024,9,1),
+            endLeasing = LocalDate.of(2027,8,31),
+            term = 36,
+            insuranceRate = BigDecimal("4.53"),
+            status = ContractStatus.ACTIVE,
+        )
+
+        val result = rules.processClaim(claim, contract, emptyList())
+
+        assertEquals(778120, result.id)
+        assertEquals(DecisionStatus.APPROVED, result.status)
+        assertEquals(BigDecimal("1652.31"), result.payout)
+        assertEquals(DecisionReason.NONE, result.reason)
+    }
+
+
+    @Test
+    fun `DECIDE PARTIAL DAMAGE`() {
+        val updated = LocalDateTime.now()
+        val claim = ClaimEntity(
+            updated = updated,
+            externalId = 780110,
+            claimType = ClaimType.PARTIAL_DAMAGE,
+            claimState = ClaimState.AWAITING_DOCUMENTS,
+            saleOrderNumber = "KAU-003945",
+            incidentDate = LocalDate.of(2026,4,2),
+            reportedDate = LocalDate.of(2026,4,4),
+            policeReportNumber = "",
+            repairCost = BigDecimal("412.50"),
+            description = "Sturz auf Radweg, Schaltwerk und Laufrad beschädigt"
+        )
+        val contract = ContractEntity(
+            updated = updated,
+            name = "ELV-100234",
+            saleOrderNumber = "KAU-003945",
+            partnerId = 3001,
+            partnerName = "René Böhm",
+            customerCompanyId = 214,
+            customerCompanyName = "Kanzlei Böttcher & Partner",
+            frameNumber = "SPZ4412",
+            brand = "Specialized",
+            model = "Turbo Vado 4.0",
+            netValue = BigDecimal("3499.00"),
+            startLeasing = LocalDate.of(2024,9,1),
+            endLeasing = LocalDate.of(2027,8,31),
+            term = 36,
+            insuranceRate = BigDecimal("4.53"),
+            status = ContractStatus.ACTIVE,
+        )
+
+        val result = rules.processClaim(claim, contract, emptyList())
+
+        assertEquals(780110, result.id)
+        assertEquals(DecisionStatus.APPROVED, result.status)
+        assertEquals(BigDecimal("362.50"), result.payout)
+        assertEquals(DecisionReason.NONE, result.reason)
+    }
+
+    @Test
+    fun `DECIDE TOTAL_DAMAGE`() {
+        val updated = LocalDateTime.now()
+        val claim = ClaimEntity(
+            updated = updated,
+            externalId = 781020,
+            claimType = ClaimType.TOTAL_DAMAGE,
+            claimState = ClaimState.AWAITING_DOCUMENTS,
+            saleOrderNumber = "KAU-004601",
+            incidentDate = LocalDate.of(2026,5,14),
+            reportedDate = LocalDate.of(2026,5,16),
+            policeReportNumber = "",
+            repairCost = null,
+            description = "Unfall mit PKW, Rahmen gebrochen, wirtschaftlicher Totalschaden"
+        )
+        val contract = ContractEntity(
+            updated = updated,
+            name = "ELV-100489",
+            saleOrderNumber = "KAU-004601",
+            partnerId = 3001,
+            partnerName = "René Böhm",
+            customerCompanyId = 214,
+            customerCompanyName = "Kanzlei Böttcher & Partner",
+            frameNumber = "SPZ4412",
+            brand = "Specialized",
+            model = "Turbo Vado 4.0",
+            netValue = BigDecimal("5200.00"),
+            startLeasing = LocalDate.of(2025,7,1),
+            //                                          2026-6-01 -> 25months / 36 * 5200.00 - 150.00
+            endLeasing = LocalDate.of(2028,6,30),
+            term = 36,
+            insuranceRate = BigDecimal("6.10"),
+            status = ContractStatus.ACTIVE,
+        )
+
+        val result = rules.processClaim(claim, contract, emptyList())
+
+        assertEquals(781020, result.id)
+        assertEquals(DecisionStatus.APPROVED, result.status)
+        assertEquals(BigDecimal("3461.11"), result.payout)
+        assertEquals(DecisionReason.NONE, result.reason)
+    }
 }

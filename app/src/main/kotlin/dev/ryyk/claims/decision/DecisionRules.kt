@@ -1,6 +1,7 @@
 package dev.ryyk.claims.decision
 
 import dev.ryyk.claims.claim.ClaimEntity
+import dev.ryyk.claims.claim.ClaimType
 import dev.ryyk.claims.contract.ContractEntity
 import dev.ryyk.claims.contract.ContractStatus
 import org.springframework.stereotype.Component
@@ -33,12 +34,13 @@ class DecisionRules {
             reason = DecisionReason.CONTRACT_NOT_ACTIVE,
         )
 
-        // REJECT if claim or contract dates are implausible
+        // MANUAL_REVIEW if claim or contract dates are implausible
         val validStartDate = LocalDate.of(2000, 1, 1)
         val validEndDate = LocalDate.now().plusYears(10)
         val contractStart = contract.startLeasing
         val contractEnd = contract.endLeasing
         val incidentDate = claim.incidentDate
+
         if (contractEnd == null || incidentDate == null)
             return DecisionEntity(
                 id = claim.externalId,
@@ -48,10 +50,9 @@ class DecisionRules {
                 reason = DecisionReason.IMPLAUSIBLE_DATE,
             )
 
-        if (contractStart.isBefore(validStartDate)
-            || contractEnd.isAfter(validEndDate)
-            || claim.incidentDate.isBefore(validStartDate)
-            || claim.incidentDate.isAfter(validEndDate))
+        if ((contractStart !in validStartDate..validEndDate)
+            || incidentDate !in validStartDate..validEndDate
+        )
             return DecisionEntity(
                 id = claim.externalId,
                 datetime = LocalDateTime.now(),
@@ -61,8 +62,7 @@ class DecisionRules {
             )
 
         // REJECT if incident is not within leasing term
-        if (claim.incidentDate.isBefore(contractStart)
-            || claim.incidentDate.isAfter(contractEnd))
+        if (incidentDate !in contractStart..contractEnd)
             return DecisionEntity(
                 id = claim.externalId,
                 datetime = LocalDateTime.now(),
@@ -72,7 +72,7 @@ class DecisionRules {
             )
 
         // REJECT if claim is not in decidable state
-        if (claim.claimState.isFinal)
+        if (!claim.claimState.isDecidable)
             return DecisionEntity(
                 id = claim.externalId,
                 datetime = LocalDateTime.now(),
@@ -81,7 +81,183 @@ class DecisionRules {
                 reason = DecisionReason.CLAIM_STATE_FINAL,
             )
 
-        // APPROVED
-        return TODO()
+        // REJECT if not fully contained months
+        if (!hasFullyContainedMonths(contractStart, contractEnd, contract.term))
+            return DecisionEntity(
+                id = claim.externalId,
+                datetime = LocalDateTime.now(),
+                status = DecisionStatus.MANUAL_REVIEW,
+                payout = BigDecimal.ZERO,
+                reason = DecisionReason.NOT_FULLY_CONTAINED_MONTHS,
+            )
+
+
+        // else decide
+        return when (claim.claimType) {
+            // TODO: claims after THEFT or TOTAL_DAMAGE invalid
+            ClaimType.THEFT -> decideTheft(claim, contract, associatedClaims)
+            ClaimType.TOTAL_DAMAGE -> decideTotalDamage(claim, contract, associatedClaims)
+            ClaimType.PARTIAL_DAMAGE -> decidePartialDamage(claim, contract, associatedClaims)
+            // payment default raises MANUAL REVIEW
+            ClaimType.PAYMENT_DEFAULT -> decideDefaultPayment(claim, contract, associatedClaims)
+            ClaimType.UNKNOWN ->
+                return DecisionEntity(
+                    id = claim.externalId,
+                    datetime = LocalDateTime.now(),
+                    status = DecisionStatus.MANUAL_REVIEW,
+                    payout = BigDecimal.ZERO,
+                    reason = DecisionReason.UNKNOWN_CLAIM_TYPE,
+                )
+
+        }
     }
+
+}
+
+/// if start is not the first, start will be the first of the next month
+private fun hasFullyContainedMonths(start: LocalDate, end: LocalDate, term: Int): Boolean {
+    // if start is on the first then fully contained months
+    val fullyContainedStart = if (start.dayOfMonth == 1) {
+        start
+    } else {
+        // + 1m with day 01
+        start.plusMonths(1).withDayOfMonth(1)
+    }
+
+    // 2024-09-14 -> 2024-10-01 +1m -1d + 35 (2024-10-31 + 12 + 12 = 2026-10-31 + 11 = 2027-09-31 )
+    val fullyContainedEnd = fullyContainedStart.plusMonths(term.toLong()).minusDays(1)
+
+    return fullyContainedEnd == end
+}
+
+// assumes preconditions apply - claims after theft are invalid
+private fun decideTheft(
+    claim: ClaimEntity,
+    contract: ContractEntity,
+    associatedClaims: List<ClaimEntity>
+): DecisionEntity {
+    // requires police report
+    if (claim.policeReportNumber == "") return DecisionEntity(
+        id = claim.externalId,
+        datetime = LocalDateTime.now(),
+        status = DecisionStatus.REJECTED,
+        payout = BigDecimal.ZERO,
+        reason = DecisionReason.MISSING_POLICE_REPORT,
+    )
+    // calc residual value
+    val residualValue = calcResidualValue(
+        contract.endLeasing!!,
+        contract.term,
+        contract.netValue,
+        claim.incidentDate!!
+    )
+
+    // TODO: theft-preconditions
+    // - no other approved THEFT or TOTAL_DAMAGE under contract
+    //
+
+    return DecisionEntity(
+        id = claim.externalId,
+        datetime = LocalDateTime.now(),
+        status = DecisionStatus.APPROVED,
+        payout = residualValue,
+        reason = DecisionReason.NONE
+    )
+}
+
+// assumes preconditions apply
+private fun calcResidualValue(
+    fullyContainedContractEnd: LocalDate,
+    term: Int,
+    netValue: BigDecimal,
+    incidentDate: LocalDate
+): BigDecimal {
+    val fullyContainedIncidentDate = if (incidentDate.dayOfMonth == 1) {
+        incidentDate
+    } else {
+        incidentDate.plusMonths(1).withDayOfMonth(1)
+    }
+    val remainingMonths = fullyContainedIncidentDate
+        .until(
+            fullyContainedContractEnd
+                // normalize for "until" method
+                .plusDays(1)
+        )
+        .toTotalMonths()
+    if (netValue > BigDecimal.ZERO) {
+        return netValue * BigDecimal(remainingMonths) / BigDecimal(term)
+    } else return BigDecimal(0)
+}
+
+// assumes preconditions apply
+private fun decidePartialDamage(
+    claim: ClaimEntity,
+    contract: ContractEntity,
+    associatedClaims: List<ClaimEntity>
+): DecisionEntity {
+    val DEDUCTIBLE = BigDecimal("50.00")
+
+    claim.repairCost ?: return DecisionEntity(
+        id = claim.externalId,
+        datetime = LocalDateTime.now(),
+        status = DecisionStatus.MANUAL_REVIEW,
+        payout = BigDecimal(0),
+        reason = DecisionReason.MISSING_REPAIR_COST
+    )
+
+    if (claim.repairCost!! <= DEDUCTIBLE) return DecisionEntity(
+        id = claim.externalId,
+        datetime = LocalDateTime.now(),
+        status = DecisionStatus.REJECTED,
+        payout = BigDecimal(0),
+        reason = DecisionReason.REPAIR_COST_INSIDE_DEDUCTIBLE
+    )
+
+    return DecisionEntity(
+        id = claim.externalId,
+        datetime = LocalDateTime.now(),
+        status = DecisionStatus.APPROVED,
+        payout = claim.repairCost - DEDUCTIBLE,
+        reason = DecisionReason.NONE
+    )
+}
+
+// total damage has side effect contract.done which needs to notify ERP system
+// also should also not allow later claims
+private fun decideTotalDamage(
+    claim: ClaimEntity,
+    contract: ContractEntity,
+    associatedClaims: List<ClaimEntity>
+): DecisionEntity {
+    val DEDUCTIBLE = BigDecimal("150.00")
+
+    val residualValue = calcResidualValue(
+        contract.endLeasing!!,
+        contract.term,
+        contract.netValue,
+        claim.incidentDate!!
+    )
+
+    return DecisionEntity(
+        id = claim.externalId,
+        datetime = LocalDateTime.now(),
+        status = DecisionStatus.APPROVED,
+        payout = residualValue - DEDUCTIBLE,
+        reason = DecisionReason.NONE
+    )
+}
+
+private fun decideDefaultPayment(
+    claim: ClaimEntity,
+    contract: ContractEntity,
+    associatedClaims: List<ClaimEntity>
+): DecisionEntity {
+
+    return DecisionEntity(
+        id = claim.externalId,
+        datetime = LocalDateTime.now(),
+        status = DecisionStatus.MANUAL_REVIEW,
+        payout = BigDecimal.ZERO,
+        reason = DecisionReason.PAYMENT_DEFAULT
+    )
 }

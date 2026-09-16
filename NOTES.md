@@ -26,19 +26,19 @@ cd app && ./gradlew test
 
 1. Ingestion will throw NullPointer if contract xml can't be parsed if fields Type change due to outstanding correction. If data can't be reliably parsed it's no use and the app should just fail.
 
-
 2. Ingestion: Idempotent but always as a whole and in order - especially claims02 will overwrite claims01 but also vice versa, so order of ingestion is important. Can be refactored to be more robust using the claim.updated timestamp.
 
 3. Orphan claims without contracts will be ingested using fk_sale_order_number = null
 
 4. Decision on invalid dates will be flagged with MANUAL_REVIEW, so the date can be corrected.
 
+5. For claims with PARTIAL_DAMAGE and without repair costs flag for MANUAL_REVIEW as the repair cost needs to still be filed.
 
 ## Data findings
 
 <!-- What surprised you in the XML exports and how you handled each case. -->
 
-Contract: CANCEL eventhough it ran 36 months - lets raise MANUAL_REVIEW on this case in decision flow.
+Contract: CANCEL eventhough it ran 36 months - handle?
 ```bash
 2026-07-27 02:14:09.000	ELV-100455	KAU-004521	3188	Tobias Krüger	301	Möbelhaus Schäfer KG	TRK55901	Trek	FX+ 2	2749.00	2024-06-01	2027-05-31	36	4.20	CANCEL?? (eventhough it ran 36 months)
 ```

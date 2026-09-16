@@ -55,10 +55,10 @@ enum class ClaimState {
     SETTLED,
     NOT_SETTLED,
     INVALID;
-    val isFinal: Boolean
+    val isDecidable: Boolean
         get() = when (this) {
-            INVESTIGATION, AWAITING_DOCUMENTS -> false
-            SETTLED, NOT_SETTLED, INVALID -> true
+            INVESTIGATION, AWAITING_DOCUMENTS -> true
+            SETTLED, NOT_SETTLED, INVALID -> false
         }
     companion object {
         fun fromRaw(value: String?): ClaimState {
