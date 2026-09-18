@@ -34,6 +34,12 @@ cd app && ./gradlew test
 
 5. For claims with PARTIAL_DAMAGE and without repair costs flag for MANUAL_REVIEW as the repair cost needs to still be filed.
 
+6. DUPLICATE ClaimTypes that end contract (TOTAL_DAMAGE, THEFT, PAYMENT_DEFAULT) trigger MANUAL_REVIEW.
+
+7. Claims after contract ending claims get flagged for MANUAL_REVIEW.
+
+
+
 ## Data findings
 
 <!-- What surprised you in the XML exports and how you handled each case. -->

@@ -40,6 +40,12 @@ enum class ClaimType {
     PAYMENT_DEFAULT,
     UNKNOWN;
 
+    val isContractEnding: Boolean
+        get() = when (this) {
+            THEFT, TOTAL_DAMAGE, PAYMENT_DEFAULT -> true
+            else -> false
+        }
+
     companion object {
         fun fromRaw(value: String?): ClaimType {
             if (value.isNullOrBlank() || value == "False") return UNKNOWN

@@ -91,14 +91,31 @@ class DecisionRules {
                 reason = DecisionReason.NOT_FULLY_CONTAINED_MONTHS,
             )
 
+        // REJECT if more than one THEFT, TOTAL_DAMAGE or PAYMENT_DEFAULT
+        if (associatedClaimsHaveMultipleContractEndingClaims(claim, associatedClaims))
+            return DecisionEntity(
+                id = claim.externalId,
+                datetime = LocalDateTime.now(),
+                status = DecisionStatus.MANUAL_REVIEW,
+                payout = BigDecimal.ZERO,
+                reason = DecisionReason.MULTIPLE_CONTRACT_ENDING_CLAIMS,
+            )
+
+        // REJECT if claim is same day or after THEFT, TOTAL_DAMAGE, PAYMENT_DEFAULT
+        if (isOnSameDayOrAfterContractEndingClaim(claim.incidentDate, associatedClaims))
+            return DecisionEntity(
+                id = claim.externalId,
+                datetime = LocalDateTime.now(),
+                status = DecisionStatus.MANUAL_REVIEW,
+                payout = BigDecimal.ZERO,
+                reason = DecisionReason.AFTER_CONTRACT_ENDING_CLAIM,
+            )
 
         // else decide
         return when (claim.claimType) {
-            // TODO: claims after THEFT or TOTAL_DAMAGE invalid
             ClaimType.THEFT -> decideTheft(claim, contract, associatedClaims)
             ClaimType.TOTAL_DAMAGE -> decideTotalDamage(claim, contract, associatedClaims)
             ClaimType.PARTIAL_DAMAGE -> decidePartialDamage(claim, contract, associatedClaims)
-            // payment default raises MANUAL REVIEW
             ClaimType.PAYMENT_DEFAULT -> decideDefaultPayment(claim, contract, associatedClaims)
             ClaimType.UNKNOWN ->
                 return DecisionEntity(
@@ -112,6 +129,32 @@ class DecisionRules {
         }
     }
 
+
+}
+
+// ClaimTypes that end contract: THEFT, TOTAL_DAMAGE, PAYMENT_DEFAULT
+private fun isOnSameDayOrAfterContractEndingClaim(
+    claimIncidentDate: LocalDate,
+    associatedClaims: List<ClaimEntity>
+): Boolean {
+    for (associated in associatedClaims) {
+        if (associated.claimType.isContractEnding && associated.incidentDate != null) {
+           if (claimIncidentDate >= associated.incidentDate) return true
+        }
+    }
+    return false
+}
+
+// ClaimTypes that end contract: THEFT, TOTAL_DAMAGE, PAYMENT_DEFAULT
+private fun associatedClaimsHaveMultipleContractEndingClaims(
+    claim: ClaimEntity,
+    associatedClaims: List<ClaimEntity>
+): Boolean {
+    for (associated in associatedClaims) {
+        if (associated.claimType.isContractEnding && claim.claimType == associated.claimType) return true
+    }
+
+    return false
 }
 
 /// if start is not the first, start will be the first of the next month

@@ -21,15 +21,15 @@ data class ContractEntity(
     @Column("frame_number") val frameNumber: String,
     @Column("brand") val brand: String,
     @Column("model") val model: String,
-    @Column("net_value")  val netValue: BigDecimal,
+    @Column("net_value") val netValue: BigDecimal,
     @Column("start_leasing") val startLeasing: LocalDate,
     @Column("end_leasing") val endLeasing: LocalDate?,
     @Column("term") val term: Int = 0,
     @Column("insurance_rate") val insuranceRate: BigDecimal,
     @Column("status") val status: ContractStatus,
-    ): Persistable<String> {
-        @Transient
-        private var isNewEntity: Boolean = true
+) : Persistable<String> {
+    @Transient
+    private var isNewEntity: Boolean = true
     override fun getId(): String = name
     override fun isNew(): Boolean = isNewEntity
 
@@ -37,7 +37,7 @@ data class ContractEntity(
     fun markExisting() {
         isNewEntity = false
     }
-    }
+}
 
 enum class ContractStatus {
     ACTIVE,
