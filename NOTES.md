@@ -1,22 +1,14 @@
 # NOTES
 
-> Fill this in as you go; it is part of the deliverables.
-
 ## How to run & demo
 
 Run app
 ```bash
-docker compuse up
+docker compose up --build
 ````
 
 Unit-tests (no db)
 ```bash
-cd app && ./gradlew test
-```
-
-integration tests (with db)
-```bash
-docker compose up -d
 cd app && ./gradlew test
 ```
 
@@ -66,7 +58,6 @@ Orphan Claim with a sale_order_number = KAU-999999 which has no associated contr
 ## AI usage
 
 Claude but without edits. 99% typed in by hand.
-
 
 ## Cut / next steps
 
