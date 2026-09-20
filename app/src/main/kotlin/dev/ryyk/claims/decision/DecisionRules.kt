@@ -71,15 +71,9 @@ class DecisionRules {
                 reason = DecisionReason.INCIDENT_OUTSIDE_LEASE,
             )
 
-        // REJECT if claim is not in decidable state
-        if (!claim.claimState.isDecidable)
-            return DecisionEntity(
-                id = claim.externalId,
-                datetime = LocalDateTime.now(),
-                status = DecisionStatus.REJECTED,
-                payout = BigDecimal.ZERO,
-                reason = DecisionReason.CLAIM_STATE_FINAL,
-            )
+        // HTTP-CONFLICT 409 if claim is not in decidable state
+        if (!claim.claimState.isDecidable) throw ClaimNotDecidableException(
+            claim.externalId,"Claim ${claim.externalId} is in a final state ${claim.claimState}" )
 
         // REJECT if not fully contained months
         if (!hasFullyContainedMonths(contractStart, contractEnd, contract.term))

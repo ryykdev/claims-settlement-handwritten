@@ -12,7 +12,7 @@ class DecisionRouter {
 
     @Bean
     fun decisionRoutes(handler: DecisionHandler): RouterFunction<ServerResponse> = router {
-        GET("/claims/{externalId}/decision", handler::decideClaim)
+        POST("/claims/{externalId}/decision", handler::decideClaim)
     }
 
 }

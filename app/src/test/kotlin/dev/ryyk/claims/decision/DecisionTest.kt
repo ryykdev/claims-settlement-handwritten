@@ -10,6 +10,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class DecisionTest {
 
@@ -18,11 +19,14 @@ class DecisionTest {
     @Test
     fun `reject if claim is orphan - contract is null`() {
         val updated = LocalDateTime.now()
+        val externalId = 780110L
+        val claimType = ClaimType.PARTIAL_DAMAGE
+        val claimState = ClaimState.INVESTIGATION
         val claim = ClaimEntity(
             updated = updated,
-            externalId = 780110,
-            claimType = ClaimType.PARTIAL_DAMAGE,
-            claimState = ClaimState.INVESTIGATION,
+            externalId = externalId,
+            claimType = claimType,
+            claimState = claimState,
             saleOrderNumber = "KAU-003945",
             incidentDate = LocalDate.of(2026, 4, 2),
             reportedDate = LocalDate.of(2026, 4, 4),
@@ -32,24 +36,21 @@ class DecisionTest {
         )
         val contract = null
 
-        val should = DecisionEntity(
-            id = 780110,
-            datetime = updated,
-            status = DecisionStatus.REJECTED,
-            payout = BigDecimal.ZERO,
-            reason = DecisionReason.ORPHAN_CLAIM)
-
         val result = rules.processClaim(claim, contract, emptyList())
 
-        assertEquals(should, result)
+        assertEquals(externalId, result.id)
+        assertEquals(DecisionStatus.REJECTED, result.status)
+        assertEquals(BigDecimal.ZERO, result.payout)
+        assertEquals(DecisionReason.ORPHAN_CLAIM, result.reason)
     }
 
     @Test
     fun `REJECT if contract status not active`() {
         val updated = LocalDateTime.now()
+        val externalId = 780110L
         val claim = ClaimEntity(
             updated = updated,
-            externalId = 780110,
+            externalId = externalId,
             claimType = ClaimType.PARTIAL_DAMAGE,
             claimState = ClaimState.INVESTIGATION,
             saleOrderNumber = "KAU-003945",
@@ -70,7 +71,7 @@ class DecisionTest {
             frameNumber = "SPZ4412",
             brand = "Specialized",
             model = "Turbo Vado 4.0",
-            netValue = BigDecimal(" 4650.00"),
+            netValue = BigDecimal("4650.00"),
             startLeasing = LocalDate.of(2023,5,1),
             endLeasing = LocalDate.of(2026,4,3),
             term = 36,
@@ -78,21 +79,18 @@ class DecisionTest {
             status = ContractStatus.DONE,
         )
 
-        val should = DecisionEntity(
-            id = 780110,
-            datetime = updated,
-            status = DecisionStatus.REJECTED,
-            payout = BigDecimal.ZERO,
-            reason = DecisionReason.ORPHAN_CLAIM)
-
         val result = rules.processClaim(claim, contract, emptyList())
 
-        assertEquals(should, result)
+        assertEquals(externalId, result.id)
+        assertEquals(DecisionStatus.REJECTED, result.status)
+        assertEquals(BigDecimal.ZERO, result.payout)
+        assertEquals(DecisionReason.CONTRACT_NOT_ACTIVE, result.reason)
     }
 
     @Test
-    fun `REJECT if claim has implausible date`() {
+    fun `MANUAL_REVIEW if claim has implausible date`() {
         val updated = LocalDateTime.now()
+        val externalId = 780110L
         val claim = ClaimEntity(
             updated = updated,
             externalId = 780110,
@@ -116,29 +114,26 @@ class DecisionTest {
             frameNumber = "SPZ4412",
             brand = "Specialized",
             model = "Turbo Vado 4.0",
-            netValue = BigDecimal(" 4650.00"),
+            netValue = BigDecimal("4650.00"),
             startLeasing = LocalDate.of(2023,5,1),
             endLeasing = LocalDate.of(2026,4,3),
             term = 36,
             insuranceRate = BigDecimal("5.80"),
-            status = ContractStatus.DONE,
+            status = ContractStatus.ACTIVE,
         )
-
-        val should = DecisionEntity(
-            id = 780110,
-            datetime = updated,
-            status = DecisionStatus.MANUAL_REVIEW,
-            payout = BigDecimal.ZERO,
-            reason = DecisionReason.ORPHAN_CLAIM)
 
         val result = rules.processClaim(claim, contract, emptyList())
 
-        assertEquals(should, result)
+        assertEquals(externalId, result.id)
+        assertEquals(DecisionStatus.MANUAL_REVIEW, result.status)
+        assertEquals(BigDecimal.ZERO, result.payout)
+        assertEquals(DecisionReason.IMPLAUSIBLE_DATE, result.reason)
     }
 
     @Test
     fun `REJECT if claim incident is not within leasing term`() {
         val updated = LocalDateTime.now()
+        val externalId = 780110L
         val claim = ClaimEntity(
             updated = updated,
             externalId = 780110,
@@ -167,24 +162,21 @@ class DecisionTest {
             endLeasing = LocalDate.of(2026,4,3),
             term = 36,
             insuranceRate = BigDecimal("5.80"),
-            status = ContractStatus.DONE,
+            status = ContractStatus.ACTIVE,
         )
-
-        val should = DecisionEntity(
-            id = 780110,
-            datetime = updated,
-            status = DecisionStatus.REJECTED,
-            payout = BigDecimal.ZERO,
-            reason = DecisionReason.INCIDENT_OUTSIDE_LEASE)
 
         val result = rules.processClaim(claim, contract, emptyList())
 
-        assertEquals(should, result)
+        assertEquals(externalId, result.id)
+        assertEquals(DecisionStatus.REJECTED, result.status)
+        assertEquals(BigDecimal.ZERO, result.payout)
+        assertEquals(DecisionReason.INCIDENT_OUTSIDE_LEASE, result.reason)
     }
 
     @Test
     fun `REJECT if claim is not in decidable state`() {
         val updated = LocalDateTime.now()
+        val externalId = 785210L
         val claim = ClaimEntity(
             updated = updated,
             externalId = 785210,
@@ -209,28 +201,25 @@ class DecisionTest {
             brand = "Specialized",
             model = "Turbo Vado 4.0",
             netValue = BigDecimal("4650.00"),
-            startLeasing = LocalDate.of(2023,5,1),
-            endLeasing = LocalDate.of(2026,4,3),
+            startLeasing = LocalDate.of(2024,5,1),
+            endLeasing = LocalDate.of(2027,4,3),
             term = 36,
             insuranceRate = BigDecimal("5.80"),
-            status = ContractStatus.DONE,
+            status = ContractStatus.ACTIVE,
         )
-
-        val should = DecisionEntity(
-            id = 780110,
-            datetime = updated,
-            status = DecisionStatus.REJECTED,
-            payout = BigDecimal.ZERO,
-            reason = DecisionReason.INCIDENT_OUTSIDE_LEASE)
 
         val result = rules.processClaim(claim, contract, emptyList())
 
-        assertEquals(should, result)
+        assertEquals(externalId, result.id)
+        assertEquals(DecisionStatus.REJECTED, result.status)
+        assertEquals(BigDecimal.ZERO, result.payout)
+        assertEquals(DecisionReason.INCIDENT_OUTSIDE_LEASE, result.reason)
     }
 
     @Test
     fun `REJECT if contract duration and term is not fully contained months`() {
         val updated = LocalDateTime.now()
+        val externalId = 785210L
         val claim = ClaimEntity(
             updated = updated,
             externalId = 785210,
@@ -271,12 +260,17 @@ class DecisionTest {
 
         val result = rules.processClaim(claim, contract, emptyList())
 
-        assertEquals(should, result)
+        assertEquals(externalId, result.id)
+        assertEquals(DecisionStatus.MANUAL_REVIEW, result.status)
+        assertEquals(BigDecimal.ZERO, result.payout)
+        assertEquals(DecisionReason.NOT_FULLY_CONTAINED_MONTHS, result.reason)
     }
 
     @Test
     fun `APPROVE if contract duration and term is not fully contained months`() {
         val updated = LocalDateTime.now()
+        val externalId = 785210L
+        val repairCost = BigDecimal("89.90")
         val claim = ClaimEntity(
             updated = updated,
             externalId = 785210,
@@ -286,7 +280,7 @@ class DecisionTest {
             incidentDate = LocalDate.of(2024, 11, 8),
             reportedDate = LocalDate.of(2024,11,8),
             policeReportNumber = "",
-            repairCost = BigDecimal("89.90"),
+            repairCost = repairCost,
             description = "Sturz auf Radweg, Schaltwerk und Laufrad beschädigt"
         )
         val contract = ContractEntity(
@@ -308,21 +302,18 @@ class DecisionTest {
             status = ContractStatus.ACTIVE,
         )
 
-        val should = DecisionEntity(
-            id = 780110,
-            datetime = updated,
-            status = DecisionStatus.APPROVED,
-            payout = BigDecimal.ZERO,
-            reason = DecisionReason.NONE)
-
         val result = rules.processClaim(claim, contract, emptyList())
 
-        assertEquals(should, result)
+        assertEquals(externalId, result.id)
+        assertEquals(DecisionStatus.APPROVED, result.status)
+        assertEquals(repairCost - BigDecimal("50.00"), result.payout)
+        assertEquals(DecisionReason.NONE, result.reason)
     }
 
     @Test
     fun `TOTAL DAMAGE RESIDUAL VALUE calculate NOTES example`() {
         val updated = LocalDateTime.now()
+        val externalId = 778120L
         val claim = ClaimEntity(
             updated = updated,
             externalId = 778120,
@@ -612,4 +603,46 @@ class DecisionTest {
         assertEquals(BigDecimal.ZERO, result.payout)
         assertEquals(DecisionReason.MULTIPLE_CONTRACT_ENDING_CLAIMS, result.reason)
     }
+
+    @Test
+    fun `decideClaim in final state throws 409`() {
+        val updated = LocalDateTime.now()
+        val claim = ClaimEntity(
+            updated = updated,
+            externalId = 778120,
+            claimType = ClaimType.THEFT,
+            claimState = ClaimState.SETTLED,
+            saleOrderNumber = "KAU-003945",
+            incidentDate = LocalDate.of(2026,6,14),
+            reportedDate = LocalDate.of(2026,5,16),
+            policeReportNumber = "",
+            repairCost = BigDecimal("333.33"),
+            description = "Unfall mit PKW, Rahmen gebrochen, wirtschaftlicher Totalschaden"
+        )
+        val contract = ContractEntity(
+            updated = updated,
+            name = "ELV-100489",
+            saleOrderNumber = "KAU-004601",
+            partnerId = 3001,
+            partnerName = "René Böhm",
+            customerCompanyId = 214,
+            customerCompanyName = "Kanzlei Böttcher & Partner",
+            frameNumber = "SPZ4412",
+            brand = "Specialized",
+            model = "Turbo Vado 4.0",
+            netValue = BigDecimal("5200.00"),
+            startLeasing = LocalDate.of(2025,7,1),
+            endLeasing = LocalDate.of(2028,6,30),
+            term = 36,
+            insuranceRate = BigDecimal("6.10"),
+            status = ContractStatus.ACTIVE,
+        )
+
+        val ex = assertFailsWith<ClaimNotDecidableException> {
+            rules.processClaim(claim, contract, emptyList())
+        }
+
+        assertEquals(778120L, ex.internalId)
+    }
+
 }
