@@ -86,7 +86,7 @@ class ClaimXmlParser() {
                             BigDecimal(number).divide(BigDecimal(100), 2, RoundingMode.HALF_UP)
                     }
                 },
-            policeReportNumber = fields["police_report_number"]
+            policeReportNumber = fields["police_report_no"]
                 ?.takeUnless { it.isBlank() || it.equals("False", ignoreCase = true) }
                 ?: "",
             description = fields["description"].orEmpty(),

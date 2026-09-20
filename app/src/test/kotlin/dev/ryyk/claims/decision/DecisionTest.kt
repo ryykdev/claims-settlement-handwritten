@@ -645,4 +645,43 @@ class DecisionTest {
         assertEquals(778120L, ex.internalId)
     }
 
+    @Test
+    fun `REJECT if contract is cancel`() {
+        val updated = LocalDateTime.now()
+        val claim = ClaimEntity(
+            updated = updated,
+            externalId = 780110,
+            claimType = ClaimType.PARTIAL_DAMAGE,
+            claimState = ClaimState.AWAITING_DOCUMENTS,
+            saleOrderNumber = "KAU-003945",
+            incidentDate = LocalDate.of(2026,4,2),
+            reportedDate = LocalDate.of(2026,4,4),
+            policeReportNumber = "",
+            repairCost = BigDecimal("412.50"),
+            description = "Unfall mit PKW, Rahmen gebrochen, wirtschaftlicher Totalschaden"
+        )
+        val contract = ContractEntity(
+            updated = updated,
+            name = "ELV-100455",
+            saleOrderNumber = "KAU-004521",
+            partnerId = 3188,
+            partnerName = "Tobias Krüger",
+            customerCompanyId = 301,
+            customerCompanyName = "Möbelhaus Schäfer KG",
+            frameNumber = "SPZ4412",
+            brand = "Specialized",
+            model = "Turbo Vado 4.0",
+            netValue = BigDecimal("5200.00"),
+            startLeasing = LocalDate.of(2024,6,1),
+            endLeasing = LocalDate.of(2027,5,31),
+            term = 36,
+            insuranceRate = BigDecimal("6.10"),
+            status = ContractStatus.CANCEL,
+        )
+
+        val decision = rules.processClaim(claim, contract, emptyList())
+
+        assertEquals(DecisionReason.CONTRACT_NOT_ACTIVE, decision.reason)
+        assertEquals(DecisionStatus.REJECTED, decision.status)
+    }
 }

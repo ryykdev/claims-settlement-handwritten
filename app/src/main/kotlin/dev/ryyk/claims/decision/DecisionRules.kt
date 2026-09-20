@@ -6,6 +6,7 @@ import dev.ryyk.claims.contract.ContractEntity
 import dev.ryyk.claims.contract.ContractStatus
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -73,7 +74,8 @@ class DecisionRules {
 
         // HTTP-CONFLICT 409 if claim is not in decidable state
         if (!claim.claimState.isDecidable) throw ClaimNotDecidableException(
-            claim.externalId,"Claim ${claim.externalId} is in a final state ${claim.claimState}" )
+            claim.externalId, "Claim ${claim.externalId} is in a final state ${claim.claimState}"
+        )
 
         // REJECT if not fully contained months
         if (!hasFullyContainedMonths(contractStart, contractEnd, contract.term))
@@ -133,7 +135,7 @@ private fun isOnSameDayOrAfterContractEndingClaim(
 ): Boolean {
     for (associated in associatedClaims) {
         if (associated.claimType.isContractEnding && associated.incidentDate != null) {
-           if (claimIncidentDate >= associated.incidentDate) return true
+            if (claimIncidentDate >= associated.incidentDate) return true
         }
     }
     return false
@@ -222,8 +224,10 @@ private fun calcResidualValue(
         )
         .toTotalMonths()
     if (netValue > BigDecimal.ZERO) {
-        return netValue * BigDecimal(remainingMonths) / BigDecimal(term)
-    } else return BigDecimal(0)
+        return netValue
+            .multiply(BigDecimal(remainingMonths))
+            .divide(BigDecimal(term), 2, RoundingMode.HALF_UP)
+    } else return BigDecimal.ZERO
 }
 
 // assumes preconditions apply
@@ -254,7 +258,7 @@ private fun decidePartialDamage(
         id = claim.externalId,
         datetime = LocalDateTime.now(),
         status = DecisionStatus.APPROVED,
-        payout = claim.repairCost - DEDUCTIBLE,
+        payout = (claim.repairCost - DEDUCTIBLE).setScale(2, RoundingMode.HALF_UP),
         reason = DecisionReason.NONE
     )
 }
@@ -275,11 +279,14 @@ private fun decideTotalDamage(
         claim.incidentDate!!
     )
 
+    val payout = maxOf(residualValue - DEDUCTIBLE, BigDecimal.ZERO)
+        .setScale(2, RoundingMode.HALF_UP)
+
     return DecisionEntity(
         id = claim.externalId,
         datetime = LocalDateTime.now(),
         status = DecisionStatus.APPROVED,
-        payout = residualValue - DEDUCTIBLE,
+        payout = payout,
         reason = DecisionReason.NONE
     )
 }

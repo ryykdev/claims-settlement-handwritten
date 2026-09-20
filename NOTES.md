@@ -22,8 +22,6 @@ cd app && ./gradlew test
 
 ## Design decisions
 
-<!-- The 3-5 decisions that shaped your solution, and why. -->
-
 1. Ingestion will throw NullPointer if contract xml can't be parsed if fields Type change due to outstanding correction. If data can't be reliably parsed it's no use and the app should just fail.
 
 2. Ingestion: Idempotent but always as a whole and in order - especially claims02 will overwrite claims01 but also vice versa, so order of ingestion is important. Can be refactored to be more robust using the claim.updated timestamp.
@@ -38,23 +36,22 @@ cd app && ./gradlew test
 
 7. Claims after contract ending claims get flagged for MANUAL_REVIEW.
 
+8. Contract ending decision side-effects need to notify ERP endpoint and can't be handled with decisions - this spec requires ERP api call (contract source of truth).
 
 
 ## Data findings
 
-<!-- What surprised you in the XML exports and how you handled each case. -->
-
-Contract: CANCEL eventhough it ran 36 months - handle?
+Contract.status.CANCEL - how to handle claims inside term? Currently REJECTED because not active contract.
 ```bash
-2026-07-27 02:14:09.000	ELV-100455	KAU-004521	3188	Tobias Krüger	301	Möbelhaus Schäfer KG	TRK55901	Trek	FX+ 2	2749.00	2024-06-01	2027-05-31	36	4.20	CANCEL?? (eventhough it ran 36 months)
+2026-07-27 02:14:09.000	ELV-100455	KAU-004521	3188	Tobias Krüger	301	Möbelhaus Schäfer KG	TRK55901	Trek	FX+ 2	2749.00	2024-06-01	2027-05-31	36	4.20	CANCEL??
 ```
 
-Implausible date: handle later in decision flow
+Implausible date: handle later in decision flow - raises MANUAL_REVIEW
 ```xml
     <field name="incident_date">0204-06-11</field>
 ```
 
-Contract missing lease end date:
+Contract missing lease end date raise MANUAL_REVIEW
 ```bash
 2026-07-27 02:14:09.000	ELV-100377	KAU-004311	3001	René Böhm	214	Kanzlei Böttcher & Partner	SPZ44120	Specialized	Turbo Vado 4.0	4650.00	2023-05-01	2026-04-30	36	5.80	DONE
 ```
@@ -66,18 +63,15 @@ Claim with "secret" message to meantion the word "Tandem" in the interview - whi
 
 Orphan Claim with a sale_order_number = KAU-999999 which has no associated contract will be imported using sale_order_number = null - to signal that its an orphan.
 
-
-
 ## AI usage
 
-<!-- Which tools, for what. At least one place where you rejected or reworked
-     the output, and why. -->
+Claude but without edits. 99% typed in by hand.
 
 
 ## Cut / next steps
 
-<!-- What you consciously skipped and what you'd do with another day. -->
+1. TOTAL_DAMAGE side-effect DONE requires ERP enpoint. 
 
 ## Time spent
 
-<!-- Honest number. Nobody is graded on this line. -->
+15+ hours, typing and debugging by hand.

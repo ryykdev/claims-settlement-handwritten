@@ -47,13 +47,16 @@ class DecisionHandler(
 
     fun decideFresh(claim: ClaimEntity): Mono<DecisionEntity> {
         val saleOrderNumber = claim.saleOrderNumber
+            // if claim is orphan it has no contract associated with it and no claims
             ?: return Mono.just(rules.processClaim(claim, null, emptyList()))
                 .flatMap { decisionRepository.save(it) }
         return contractRepository.findBySaleOrderNumber(saleOrderNumber)
+            // first contract it finds
             .next()
             .flatMap { contractEntity ->
                 claimRepository.findBySaleOrderNumber(saleOrderNumber)
-                    .filter { it.saleOrderNumber != claim.saleOrderNumber }
+                    .filter { it.externalId != claim.externalId }
+                    .filter { it.saleOrderNumber == claim.saleOrderNumber }
                     .collectList()
                     .map { associatedClaims ->
                         rules.processClaim(claim, contractEntity, associatedClaims)
