@@ -65,4 +65,4 @@ Claude but without edits. 99% typed in by hand.
 
 ## Time spent
 
-15+ hours, typing and debugging by hand.
+12+ hours, typing and debugging by hand.

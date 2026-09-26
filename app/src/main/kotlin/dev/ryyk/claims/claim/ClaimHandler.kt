@@ -14,31 +14,38 @@ class ClaimHandler(
 
     fun getClaims(request: ServerRequest): Mono<ServerResponse> {
         val typeFilter = request.queryParam("type")
-            .map { parseClaim(it) }
+            .map { parseType(it) }
             .orElse(null)
-        val statusFilter = request.queryParam("status")
-            .map { parseStatus(it) }
+        val stateFilter = request.queryParam("state")
+            .map { parseState(it) }
             .orElse(null)
         // invalid parameters return 400 BAD_REQUEST
         if (request.queryParam("type").isPresent && typeFilter == null) {
             return ServerResponse.badRequest()
                 .bodyValue("Unknown claim type")
         }
-        if (request.queryParam("status").isPresent && statusFilter == null) {
+        if (request.queryParam("state").isPresent && stateFilter == null) {
             return ServerResponse.badRequest()
-                .bodyValue("Unknown claim status")
+                .bodyValue("Unknown claim state")
         }
-        val claims = claimRepository.findAll()
-            .filter { claimEntity -> typeFilter?.let { claimEntity.claimType == it } ?: true }
-            .filter { claimEntity -> statusFilter?.let { claimEntity.claimState == it  } ?: true }
+        val claims = when {
+           typeFilter != null && stateFilter != null  ->
+               claimRepository.findByClaimTypeAndClaimState(typeFilter, stateFilter)
+            typeFilter != null ->
+                claimRepository.findByClaimType(typeFilter)
+            stateFilter != null ->
+                claimRepository.findByClaimState(stateFilter)
+            else ->
+                claimRepository.findAll()
+        }
         return ServerResponse.ok().contentType(MediaType.APPLICATION_JSON)
             .body(claims, ClaimEntity::class.java)
     }
 
 }
 
-private fun parseClaim(raw: String): ClaimType? =
+private fun parseType(raw: String): ClaimType? =
     ClaimType.entries.find { it.name.equals(raw, ignoreCase = true) }
 
-private fun parseStatus(raw: String): ClaimState? =
+private fun parseState(raw: String): ClaimState? =
     ClaimState.entries.find { it.name.equals(raw, ignoreCase = true) }

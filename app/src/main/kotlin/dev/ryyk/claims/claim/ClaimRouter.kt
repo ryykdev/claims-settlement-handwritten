@@ -9,7 +9,6 @@ import org.springframework.web.reactive.function.server.router
 @Configuration(proxyBeanMethods = false)
 class ClaimRouter {
 
-    // filter by state and type
     @Bean
     fun claimRoutes(handler: ClaimHandler): RouterFunction<ServerResponse> = router {
         GET("/claims", handler::getClaims)

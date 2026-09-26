@@ -19,13 +19,13 @@ curl -i -X GET "http://localhost:8000/claims"
 ```bash
 curl -i -X GET "http://localhost:8000/claims?type=PARTIAL_DAMAGE"
 ```
-### by status
+### by state
 ```bash
-curl -i -X GET "http://localhost:8000/claims?status=INVESTIGATION"
+curl -i -X GET "http://localhost:8000/claims?state=INVESTIGATION"
 ```
-### by type and status
+### by type and state
 ```bash
-curl -i -X GET "http://localhost:8000/claims?type=PARTIAL_DAMAGE&status=INVESTIGATION"
+curl -i -X GET "http://localhost:8000/claims?type=PARTIAL_DAMAGE&state=INVESTIGATION"
 ```
 
 ## contracts
