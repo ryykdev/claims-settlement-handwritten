@@ -43,7 +43,7 @@ POST lets decide a claim
 ```bash
 curl -i -X POST "http://localhost:8000/claims/780110/decision"
 ```
-POST on a final claim should return 409 CONFLICT
+POST on a claim in final state should return 409 CONFLICT
 ```bash
 curl -i -X POST "http://localhost:8000/claims/778120/decision"
 ```

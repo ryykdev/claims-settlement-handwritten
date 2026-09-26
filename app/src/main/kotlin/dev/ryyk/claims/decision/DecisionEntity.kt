@@ -1,9 +1,12 @@
 package dev.ryyk.claims.decision
 
 import org.springframework.data.annotation.Id
+import org.springframework.data.domain.Persistable
 import org.springframework.data.relational.core.mapping.Table
 import java.math.BigDecimal
 import java.time.LocalDateTime
+import org.springframework.data.annotation.Transient
+
 
 @Table("decision")
 data class DecisionEntity(
@@ -12,7 +15,15 @@ data class DecisionEntity(
     val status: DecisionStatus,
     val payout: BigDecimal = BigDecimal.ZERO,
     val reason: DecisionReason,
-)
+): Persistable<Long> {
+    @Transient
+    private var isNewEntity: Boolean = true
+    override fun getId(): Long = id
+    override fun isNew(): Boolean = isNewEntity
+    fun markExisting() {
+        isNewEntity = false
+    }
+}
 
 enum class DecisionStatus {
     APPROVED,
